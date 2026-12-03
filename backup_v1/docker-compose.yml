@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # --------------------------------------------------------------------------
+  # 1. Self-Hosted SQL Server 2022 Linux Container
+  # --------------------------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: fieldpulse-sqlserver-2022
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=PulsePass_Secure2026!
+      - MSSQL_PID=Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'PulsePass_Secure2026!' -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fieldpulse-network
+
+  # --------------------------------------------------------------------------
+  # 2. Spring Boot 3 Modular Backend (BFF & Business Services)
+  # --------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fieldpulse-backend
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+      - SPRING_DATASOURCE_URL=jdbc:sqlserver://sqlserver:1433;databaseName=FieldPulseFsm;encrypt=true;trustServerCertificate=true
+      - SPRING_DATASOURCE_USERNAME=sa
+      - SPRING_DATASOURCE_PASSWORD=PulsePass_Secure2026!
+      - FLYWAY_URL=jdbc:sqlserver://sqlserver:1433;databaseName=FieldPulseFsm;encrypt=true;trustServerCertificate=true
+      - FLYWAY_USER=sa
+      - FLYWAY_PASSWORD=PulsePass_Secure2026!
+      - OIDC_ISSUER_URI=https://auth0.fieldpulse.internal/
+    ports:
+      - "8080:8080"
+    networks:
+      - fieldpulse-network
+
+  # --------------------------------------------------------------------------
+  # 3. Web & Mobile Client Shell
+  # --------------------------------------------------------------------------
+  frontend:
+    image: nginx:alpine
+    container_name: fieldpulse-frontend
+    ports:
+      - "3000:80"
+    volumes:
+      - ./dist:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+    networks:
+      - fieldpulse-network
+
+volumes:
+  sqlserver-data:
+    driver: local
+
+networks:
+  fieldpulse-network:
+    driver: bridge

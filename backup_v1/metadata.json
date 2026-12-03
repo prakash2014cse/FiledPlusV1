@@ -1,0 +1,6 @@
+{
+  "name": "FieldPlus Enterprise Field Operations",
+  "description": "Multi-tenant cloud Field Service platform with intelligent dispatch, mobile execution for iOS and Android, SQL Server RLS, and enterprise workforce federation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
